@@ -9,23 +9,18 @@ import pickle
 os.makedirs('dumps', exist_ok=True)
 
 
+BASE_URL = os.environ.get('LLM_BASE_URL', 'http://127.0.0.1:30000/v1')
+API_KEY = os.environ.get('OPENAI_API_KEY', 'EMPTY')
 
-client_local = openai.Client(
-    base_url="http://127.0.0.1:30000/v1", api_key="EMPTY")
-client_openai = openai.Client(api_key=os.environ['OPENAI_API_KEY'])
+client_openai = openai.Client(base_url=BASE_URL, api_key=API_KEY)
 
 
 
 def run_llm(history, model, max_tokens = 1024, temperature = 0.3, n = 8, port = 30000):
     try:
-        if model == 'default':
-            if port!=30000:
-                client = openai.Client(base_url=f"http://127.0.0.1:{port}/v1", api_key="EMPTY")
-            else: 
-                client = client_local
-        else:
-            client = client_openai
+        client = client_openai
         print(f'Doing {n} generations at depth {(len(history)-1)//2}')
+        print('History:', history)
         for attempt in range(20):
             try:
                 response = client.chat.completions.create(

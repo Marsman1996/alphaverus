@@ -10,7 +10,8 @@ from tqdm import tqdm
 import uuid
 import os
 
-
+BASE_URL = os.getenv("LLM_BASE_URL", "http://127.0.0.1:30000/v1")
+API_KEY = os.getenv("OPENAI_API_KEY", "EMPTY")
 
 VERUS_FILE_SUFFIX = str(random.randint(0, 10000))
 
@@ -119,7 +120,7 @@ def main(config):
     for prog_num, program in enumerate(programs):
 
         client = openai.Client(
-            base_url="http://127.0.0.1:30000/v1", api_key="EMPTY")
+            base_url=BASE_URL, api_key=API_KEY)
 
         paran = '{}'
         paran_close = '}'
@@ -128,7 +129,7 @@ def main(config):
         messages=[
             {
                 "role": "system",
-                "content": open('final_system_prompt.rs').read() 
+                "content": "You are an experienced formal language programmer. You are very familiar with Verus, which is a tool for verifying the correctness of code written in Rust."
             },
             {
                 "role": "user",
@@ -143,6 +144,7 @@ def main(config):
         if len(PROMPT_RANDOM_EXAMPLES)>0:
             messages = messages[:1] + pull_random_examples(ys[prog_num]) + messages[1:]
         print('going to call openai')
+        print(messages)
         response = client.chat.completions.create(
             model=model,
             messages = messages,
@@ -279,7 +281,7 @@ def main(config):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--SAVE_DIR', type=str, default='solved_programs_hev')
-    parser.add_argument('--PROMPT_RANDOM_EXAMPLES', type=str, default='../training/iter5.json')
+    parser.add_argument('--PROMPT_RANDOM_EXAMPLES', type=str, default='../training/iter6.json')
     parser.add_argument('--BASE_PATH', type=str, default='../training/')
     parser.add_argument('--PROGRAMS_FILE', type=str, default='../datasets/hev.jsonl')
     parser.add_argument('--model', type=str, default='default')

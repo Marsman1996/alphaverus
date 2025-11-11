@@ -6,8 +6,7 @@ import sys
 
 import re
 from verus_error_utils import parse_error_message
-import torch
-from torch.nn import Softmax
+# Removed torch dependency; we'll compute softmax with pure Python
 import pickle
 import multiprocessing
 from functools import partial
@@ -21,6 +20,8 @@ import os
 MODE = int(sys.argv[1]) if len(sys.argv)>=2 else 0
 FILE_NAME = sys.argv[2] if len(sys.argv)>=3 else 'hint_pairs/he3_x.txt'
 ITERATION_NUMBER = int(sys.argv[3])
+
+MODEL = os.environ.get('LLM_MODEL', 'gpt-5')
 
 TEMPERATURE = 0.1
 VERUS_FILE_SUFFIX = str(random.randint(0, 10000))
@@ -297,13 +298,13 @@ else:
         save_dir = f'solved_programs_final24_hev/tree_search/{ITERATION_NUMBER}/{uuid.uuid4()}-{os.path.split(FILE_NAME)[-1]}-{MODE}'
 os.makedirs(save_dir, exist_ok=True)
 
-for iteration_number in range(10):
+for iteration_number in range(ITERATION_NUMBER):
     print('Iteration Number:', iteration_number)
     if root:
-        messages = run_llm(history, 'default', max_tokens = 1024, temperature = 1.0, n = 32)
+        messages = run_llm(history, 'gpt-5', max_tokens = 1024, temperature = 1.0, n = 8)
     else:
         # Send an async request for each history
-        run_llm_with_kwargs = partial(run_llm, model='default', max_tokens=1024, temperature=1.0, n=1)
+        run_llm_with_kwargs = partial(run_llm, model='gpt-5', max_tokens=1024, temperature=1.0, n=1)
         with multiprocessing.Pool(32) as pool:
             messages = pool.map(run_llm_with_kwargs, history)
         messages = [x[0] for x in messages if len(x)>0]
@@ -342,7 +343,17 @@ for iteration_number in range(10):
     error_messages = [error_messages[i] for i in index_to_keep]
 
 
-    softmax_scores = Softmax()(torch.tensor([x/TEMPERATURE for x in scores])).tolist()
+    # Compute softmax over scores with temperature, numerically stable
+    def _softmax(vals, temp):
+        if not vals:
+            return []
+        scaled = [v / temp for v in vals]
+        m = max(scaled)
+        exps = [math.exp(v - m) for v in scaled]
+        s = sum(exps)
+        return [e / s for e in exps]
+
+    softmax_scores = _softmax(scores, TEMPERATURE)
     new_indices = random.choices([i for i in range(len(new_states))], weights = softmax_scores, k = 32)
     new_indices = sorted(new_indices)
 
